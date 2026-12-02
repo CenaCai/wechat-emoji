@@ -47,31 +47,74 @@
         <p>描述你想做的角色，生成 1–3 张设定图。选定一张后，后续 24 张都以它为锚点。</p>
       </div>
 
-      <div class="grid-2">
-        <div class="field">
-          <label>角色主题</label>
-          <input id="themeInput" type="text" placeholder="例：打工仔小熊 / 一只摆烂的柯基 / 职场水豚">
-          <p class="hint">建议 8 字以内，说清「谁 + 什么气质」</p>
+      <div class="mode-tabs" id="anchorModeTabs">
+        <button class="mode-tab active" data-anchor-mode="text">文字描述生成</button>
+        <button class="mode-tab" data-anchor-mode="photo">上传照片生成</button>
+      </div>
+
+      <div id="anchorModeText">
+        <div class="grid-2">
+          <div class="field">
+            <label>角色主题</label>
+            <input id="themeInput" type="text" placeholder="例：打工仔小熊 / 一只摆烂的柯基 / 职场水豚">
+            <p class="hint">建议 8 字以内，说清「谁 + 什么气质」</p>
+          </div>
+          <div class="field">
+            <label>画风</label>
+            <select id="styleSelect">
+              <option value="flat">扁平贴纸（粗黑描边 + 平涂，最稳）</option>
+              <option value="hand">手绘柔和（低饱和 + 笔触感）</option>
+              <option value="3d">立体卡渲（圆润 3D，体积偏大）</option>
+            </select>
+          </div>
         </div>
+
         <div class="field">
-          <label>画风</label>
-          <select id="styleSelect">
-            <option value="flat">扁平贴纸（粗黑描边 + 平涂，最稳）</option>
-            <option value="hand">手绘柔和（低饱和 + 笔触感）</option>
-            <option value="3d">立体卡渲（圆润 3D，体积偏大）</option>
-          </select>
+          <label>补充设定（可选）</label>
+          <textarea id="extraInput" rows="2" placeholder="例：穿深灰衬衫配蓝色工牌，表情总带着一丝无奈"></textarea>
         </div>
       </div>
 
-      <div class="field">
-        <label>补充设定（可选）</label>
-        <textarea id="extraInput" rows="2" placeholder="例：穿深灰衬衫配蓝色工牌，表情总带着一丝无奈"></textarea>
+      <div id="anchorModePhoto" hidden>
+        <div class="photo-zone" id="photoZone">
+          <input type="file" id="photoInput" accept="image/*" hidden>
+          <div class="photo-zone-inner" id="photoZoneInner">
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+              <rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="12" cy="10" r="3"/>
+              <path d="M6 18c1.5-2.5 3.5-3.5 6-3.5s4.5 1 6 3.5"/>
+            </svg>
+            <p><b>点击或拖入一张照片</b></p>
+            <p class="hint">正面、单人、光线均匀。侧脸或合影会明显降低还原度</p>
+          </div>
+          <img id="photoPreview" alt="" hidden>
+        </div>
+
+        <div class="grid-2" style="margin-top:14px">
+          <div class="field">
+            <label>大头风格</label>
+            <select id="chibiStyle">
+              <option value="flat">扁平贴纸 Q 版（推荐，体积稳）</option>
+              <option value="3d">立体卡渲 Q 版（更像手办）</option>
+              <option value="hand">手绘柔和 Q 版</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>保留哪些特征</label>
+            <input id="keepFeaturesInput" type="text" placeholder="例：短发、黑框眼镜、蓝色卫衣">
+            <p class="hint">只描述轮廓与配色，系统不会还原真实五官</p>
+          </div>
+        </div>
+
+        <div class="notice warn">
+          <b>关于照片的合规要求</b>
+          <p>平台把「真人类表情」列为艺人专属类目（需 500 万粉丝 + 肖像授权）。因此本功能会把照片<b>重度卡通化</b>：只保留发型轮廓、服饰配色、眼镜等概括特征，<b>不还原真实五官</b>，产物归入「卡通表情」类目。若你希望保留写实面部，这条路走不通。</p>
+        </div>
       </div>
 
       <div class="actions">
         <button class="btn primary" id="genAnchorBtn">
           <span class="btn-label">生成角色设定图</span>
-          <span class="btn-cost">约 1–3 次</span>
+          <span class="btn-cost" id="anchorCostHint">约 1–3 次</span>
         </button>
         <span class="muted" id="anchorStatus"></span>
       </div>

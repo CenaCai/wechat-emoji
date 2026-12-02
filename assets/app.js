@@ -39,6 +39,33 @@ const STYLE_PROMPT = {
   "3d": "立体卡渲画风：圆润的 3D 材质、柔和光影、边缘干净、类似盲盒手办的质感",
 };
 
+const CHIBI_PROMPT = {
+  flat: "扁平贴纸画风：粗黑描边（4-6px）、大块平涂色、无渐变、无阴影",
+  hand: "柔和手绘卡通画风：线条略带手绘感、浅色调低饱和",
+  "3d": "立体卡渲画风：圆润 3D 材质、柔和光影、盲盒手办质感",
+};
+
+/* 照片转大头的核心提示词：把「去写实化」写成硬约束，
+ * 否则产物会保留真实五官，被平台判为「真人类表情」（需艺人资质）。 */
+function photoToChibiPrompt(chibi, keep) {
+  return [
+    "把参考照片中的人物转换成 Q 版大头卡通形象。",
+    "",
+    "【必须严格遵守】",
+    "- 头部放大到占全身高度的 55-60%，身体缩短变小",
+    "- 五官极度简化：眼睛画成简单的圆点或弧线，嘴巴画成一条弧线或小圆弧",
+    "- 只保留概括特征：发型轮廓与发色、服装配色与款式、眼镜等显著配饰",
+    "- 绝对不要还原真实面部细节：鼻梁起伏、唇形、皱纹、毛孔、皮肤质感一律不得出现",
+    "- 不要画成写实人像，不要保留照片的摄影质感",
+    "",
+    `【画风】${CHIBI_PROMPT[chibi] || CHIBI_PROMPT.flat}，角色干净可爱。`,
+    keep ? `【需要保留的特征】${keep}。` : "",
+    "",
+    "【构图】正面全身，主体占画面 70-80%，四周留白。背景纯白 #FFFFFF。",
+    "画面中绝对不允许出现任何文字、字母、数字、水印、签名。",
+  ].filter(Boolean).join("\n");
+}
+
 /* ============================================================
  * 状态与存储
  * ============================================================ */
@@ -48,6 +75,8 @@ const state = {
   theme: "",
   style: "flat",
   extra: "",
+  anchorMode: "text",   // text | photo
+  photoDataUrl: null,   // 用户上传的真人照片
   anchors: [],          // {dataUrl}
   selectedAnchor: null,
   stickers: [],         // {id, text, scene, anim, amp, dataUrl, status}
@@ -169,11 +198,11 @@ async function withTimeout(promise, ms, label) {
  * 生成图片。返回 dataURL。
  * 图生图用 /images/edits（multipart），文生图用 /images/generations（JSON）。
  */
-async function genImage(prompt, refDataUrl = null) {
+async function genImage(prompt, refDataUrl = null, forceEdits = false) {
   const api = getApi();
   if (!apiReady()) throw new Error("请先在「设置」里配置 API 地址、Key 和模型");
 
-  const useEdits = api.mode === "edits" && refDataUrl;
+  const useEdits = (forceEdits || api.mode === "edits") && refDataUrl;
   const url = `${api.baseUrl}/images/${useEdits ? "edits" : "generations"}`;
   let resp;
 
@@ -239,6 +268,8 @@ function buildPrompt(scene, opts = {}) {
  * Step 1 · 生成设定图
  * ============================================================ */
 async function genAnchors() {
+  if (state.anchorMode === "photo") return genAnchorsFromPhoto();
+
   const theme = $("#themeInput").value.trim();
   if (!theme) return toast("请先填写角色主题", "err");
   if (!apiReady()) { switchView("settings"); return toast("请先配置 API", "err"); }
@@ -267,6 +298,54 @@ async function genAnchors() {
     state.anchors = results;
     renderAnchors(results);
     $("#anchorStatus").textContent = `已生成 ${results.length} 张，点击选择`;
+  } catch (e) {
+    $("#anchorStatus").textContent = "";
+    toast(e.message, "err");
+    console.error(e);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/** 载入用户照片（内存保存，不上传任何服务器） */
+async function loadPhoto(file) {
+  if (!file || !file.type.startsWith("image/")) return toast("请选择图片文件", "err");
+  if (file.size > 8 * 1024 * 1024) return toast("图片超过 8MB，请压缩后再传", "err");
+  const url = await blobToDataUrl(file);
+  state.photoDataUrl = url;
+  const img = $("#photoPreview");
+  img.src = url;
+  img.hidden = false;
+  $("#photoZoneInner").hidden = true;
+  toast("照片已载入，可以生成卡通形象了", "ok");
+}
+
+/** 从上传照片生成 Q 版大头卡通形象（强制图生图，确保参考照片生效） */
+async function genAnchorsFromPhoto() {
+  if (!state.photoDataUrl) return toast("请先上传一张照片", "err");
+  if (!apiReady()) { switchView("settings"); return toast("请先配置 API", "err"); }
+
+  const chibi = $("#chibiStyle").value;
+  const keep = $("#keepFeaturesInput").value.trim();
+  state.style = chibi === "3d" ? "3d" : chibi;
+
+  const btn = $("#genAnchorBtn");
+  btn.disabled = true;
+  $("#anchorGrid").innerHTML = "";
+  $("#anchorWrap")?.setAttribute("hidden", "");
+
+  try {
+    const results = [];
+    for (let i = 0; i < 2; i++) {
+      $("#anchorStatus").textContent = `卡通化中… ${i + 1}/2`;
+      const p = photoToChibiPrompt(chibi, keep) +
+        (i === 1 ? "\n换一种头部比例与表情方案，与上一版明显不同。" : "");
+      const url = await genImage(p, state.photoDataUrl, true);
+      results.push(url);
+      state.anchors = results;
+      renderAnchors(results);
+    }
+    $("#anchorStatus").textContent = "已生成 2 张，点击选一张作为基准形象";
   } catch (e) {
     $("#anchorStatus").textContent = "";
     toast(e.message, "err");
@@ -761,6 +840,28 @@ function saveTexts() {
  * ============================================================ */
 function bind() {
   $$(".nav-btn").forEach((b) => b.onclick = () => switchView(b.dataset.view));
+
+  // 来源切换（文字 / 照片）
+  $$("#anchorModeTabs .mode-tab").forEach((tab) => {
+    tab.onclick = () => {
+      $$("#anchorModeTabs .mode-tab").forEach((x) => x.classList.toggle("active", x === tab));
+      state.anchorMode = tab.dataset.anchorMode;
+      $("#anchorModeText").hidden = state.anchorMode !== "text";
+      $("#anchorModePhoto").hidden = state.anchorMode !== "photo";
+      $("#anchorCostHint").textContent =
+        state.anchorMode === "photo" ? "约 1–2 次（图生图）" : "约 1–3 次";
+    };
+  });
+
+  // 照片上传（点击 + 拖拽）
+  const pz = $("#photoZone");
+  $("#photoInput").onchange = (e) => loadPhoto(e.target.files[0]);
+  pz.onclick = () => $("#photoInput").click();
+  ["dragover", "dragenter"].forEach((ev) =>
+    pz.addEventListener(ev, (e) => { e.preventDefault(); pz.classList.add("drag"); }));
+  ["dragleave", "drop"].forEach((ev) =>
+    pz.addEventListener(ev, (e) => { e.preventDefault(); pz.classList.remove("drag"); }));
+  pz.addEventListener("drop", (e) => loadPhoto(e.dataTransfer.files[0]));
 
   $("#genAnchorBtn").onclick = genAnchors;
   $("#confirmAnchorBtn").onclick = confirmAnchor;
