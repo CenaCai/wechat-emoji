@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>微信表情包工厂 · 在线版</title>
+<meta name="description" content="在线制作符合微信表情开放平台规范的表情包。配置 AI Token 即可生成、编辑、导出静态或动态表情专辑。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232f6bff'/%3E%3Ctext x='16' y='22' font-size='18' text-anchor='middle' fill='white'%3E%E2%9A%99%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">⚙️</div>
+    <div>
+      <h1>微信表情包工厂</h1>
+      <p class="sub">在线版 · 浏览器内完成出图与规范校验</p>
+    </div>
+  </div>
+  <nav class="nav">
+    <button class="nav-btn active" data-view="studio">制作</button>
+    <button class="nav-btn" data-view="settings">设置</button>
+    <button class="nav-btn" data-view="about">关于 / 下载 Skill</button>
+  </nav>
+  <div class="api-chip" id="apiChip">
+    <span class="dot"></span><span id="apiChipText">未配置 API</span>
+  </div>
+</header>
+
+<main>
+  <!-- ============ 制作 ============ -->
+  <section class="view active" id="view-studio">
+
+    <ol class="steps" id="steps">
+      <li data-step="1" class="active"><b>1</b><span>主题与形象</span></li>
+      <li data-step="2"><b>2</b><span>批量生成</span></li>
+      <li data-step="3"><b>3</b><span>预览与修改</span></li>
+      <li data-step="4"><b>4</b><span>规范处理</span></li>
+      <li data-step="5"><b>5</b><span>导出投稿</span></li>
+    </ol>
+
+    <!-- Step 1 -->
+    <div class="panel" id="panel-1">
+      <div class="panel-head">
+        <h2>第一步 · 定主题与角色形象</h2>
+        <p>描述你想做的角色，生成 1–3 张设定图。选定一张后，后续 24 张都以它为锚点。</p>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label>角色主题</label>
+          <input id="themeInput" type="text" placeholder="例：打工仔小熊 / 一只摆烂的柯基 / 职场水豚">
+          <p class="hint">建议 8 字以内，说清「谁 + 什么气质」</p>
+        </div>
+        <div class="field">
+          <label>画风</label>
+          <select id="styleSelect">
+            <option value="flat">扁平贴纸（粗黑描边 + 平涂，最稳）</option>
+            <option value="hand">手绘柔和（低饱和 + 笔触感）</option>
+            <option value="3d">立体卡渲（圆润 3D，体积偏大）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>补充设定（可选）</label>
+        <textarea id="extraInput" rows="2" placeholder="例：穿深灰衬衫配蓝色工牌，表情总带着一丝无奈"></textarea>
+      </div>
+
+      <div class="actions">
+        <button class="btn primary" id="genAnchorBtn">
+          <span class="btn-label">生成角色设定图</span>
+          <span class="btn-cost">约 1–3 次</span>
+        </button>
+        <span class="muted" id="anchorStatus"></span>
+      </div>
+
+      <div class="anchor-grid" id="anchorGrid"></div>
+
+      <div class="actions" id="anchorConfirmWrap" hidden>
+        <button class="btn primary" id="confirmAnchorBtn">用这张，进入批量生成</button>
+        <span class="muted">选中的设定图将作为全部表情的参考图</span>
+      </div>
+    </div>
+
+    <!-- Step 2 -->
+    <div class="panel" id="panel-2" hidden>
+      <div class="panel-head">
+        <h2>第二步 · 批量生成 24 张</h2>
+        <p>按预设的 24 个职场场景逐张生成。可以随时中断，已生成的会保留。</p>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label>数量</label>
+          <select id="countSelect">
+            <option value="24" selected>24 张（推荐）</option>
+            <option value="16">16 张</option>
+            <option value="12">12 张</option>
+            <option value="8">8 张</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>并发数</label>
+          <select id="concurrencySelect">
+            <option value="1">1（最稳，慢）</option>
+            <option value="2" selected>2（推荐）</option>
+            <option value="3">3（快，易触发限流）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="progress-wrap">
+        <div class="progress"><div class="bar" id="batchBar"></div></div>
+        <div class="progress-meta">
+          <span id="batchText">待开始</span>
+          <button class="btn ghost small" id="batchStopBtn" hidden>停止</button>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="btn primary" id="startBatchBtn">开始批量生成</button>
+        <button class="btn ghost" id="skipBatchBtn">跳过（我自己上传图片）</button>
+      </div>
+
+      <div class="upload-zone" id="uploadZone">
+        <input type="file" id="fileInput" accept="image/*" multiple hidden>
+        <p>也可以直接拖入或点击上传已有图片（PNG/GIF/JPG）</p>
+      </div>
+    </div>
+
+    <!-- Step 3 -->
+    <div class="panel" id="panel-3" hidden>
+      <div class="panel-head">
+        <h2>第三步 · 预览与修改</h2>
+        <p>点任意一张可单独重生成、改文案或换动效；也可以批量应用文案模板。</p>
+      </div>
+
+      <div class="toolbar">
+        <div class="tool-group">
+          <button class="btn ghost small" id="applyTextBtn">批量应用文案</button>
+          <button class="btn ghost small" id="regenAllBtn">全部重生成</button>
+        </div>
+        <div class="tool-group">
+          <label class="switch">
+            <input type="checkbox" id="textOverlayToggle" checked>
+            <span>在预览中显示文案</span>
+          </label>
+        </div>
+        <span class="muted" id="gridStatus"></span>
+      </div>
+
+      <div class="sticker-grid" id="stickerGrid"></div>
+    </div>
+
+    <!-- Step 4 -->
+    <div class="panel" id="panel-4" hidden>
+      <div class="panel-head">
+        <h2>第四步 · 规范处理</h2>
+        <p>浏览器内用 Pyodide 执行 Python，完成去背、加字分层、2px 白描边、尺寸与体积压缩。</p>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label>专辑形式</label>
+          <select id="modeSelect">
+            <option value="static">静态专辑（单帧 GIF）</option>
+            <option value="dynamic">动态专辑（6 帧 GIF）</option>
+          </select>
+          <p class="hint">两套只能投一种，不能混用</p>
+        </div>
+        <div class="field">
+          <label>动态帧数</label>
+          <select id="framesSelect">
+            <option value="6" selected>6 帧（推荐）</option>
+            <option value="8">8 帧（更顺滑，体积更大）</option>
+            <option value="4">4 帧（最省体积）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>表情专辑名（≤8 汉字）</label>
+        <input id="albumNameInput" type="text" placeholder="例：打工仔系列熊" maxlength="12">
+      </div>
+      <div class="field">
+        <label>专辑介绍（≤80 汉字）</label>
+        <textarea id="albumIntroInput" rows="2" placeholder="职场反套路专用。领导画饼、同事甩锅、需求又变，它一脸淡定全挡回去。"></textarea>
+      </div>
+
+      <div class="actions">
+        <button class="btn primary" id="processBtn">
+          <span class="btn-label">开始处理</span>
+          <span class="btn-cost">浏览器内完成</span>
+        </button>
+        <span class="muted" id="processStatus"></span>
+      </div>
+
+      <pre class="console" id="processLog" hidden></pre>
+    </div>
+
+    <!-- Step 5 -->
+    <div class="panel" id="panel-5" hidden>
+      <div class="panel-head">
+        <h2>第五步 · 导出</h2>
+        <p>下载整包直接批量上传；也可以单张下载替换。</p>
+      </div>
+
+      <div class="result-summary" id="resultSummary"></div>
+
+      <div class="actions">
+        <button class="btn primary" id="downloadZipBtn">下载投稿素材包（zip）</button>
+        <button class="btn ghost" id="downloadPreviewBtn">下载预览总览图</button>
+      </div>
+
+      <h3 class="section-title">逐张下载</h3>
+      <div class="sticker-grid small" id="resultGrid"></div>
+    </div>
+  </section>
+
+  <!-- ============ 设置 ============ -->
+  <section class="view" id="view-settings">
+    <div class="panel">
+      <div class="panel-head">
+        <h2>AI 服务配置</h2>
+        <p>Token 只保存在本机浏览器（localStorage），不会上传到任何服务器。本站纯静态，没有后端。</p>
+      </div>
+
+      <div class="field">
+        <label>API 地址（Base URL）</label>
+        <input id="baseUrlInput" type="text" placeholder="https://api.openai.com/v1">
+        <p class="hint">需兼容 OpenAI 格式。国内服务商通常形如 https://xxx.com/v1</p>
+      </div>
+
+      <div class="field">
+        <label>API Key</label>
+        <input id="apiKeyInput" type="password" placeholder="sk-...">
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label>图像模型</label>
+          <input id="modelInput" type="text" placeholder="gpt-image-1 / dall-e-3 / 其它">
+        </div>
+        <div class="field">
+          <label>生成方式</label>
+          <select id="genModeSelect">
+            <option value="edits">图生图（推荐，保角色一致）</option>
+            <option value="generations">文生图（无参考图时用）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>请求超时（秒）</label>
+        <input id="timeoutInput" type="number" value="120" min="30" max="300">
+      </div>
+
+      <div class="actions">
+        <button class="btn primary" id="saveApiBtn">保存配置</button>
+        <button class="btn ghost" id="testApiBtn">测试连通性</button>
+        <span class="muted" id="apiTestStatus"></span>
+      </div>
+
+      <div class="notice">
+        <b>关于 CORS</b>
+        <p>浏览器直连第三方 API 需要对方允许跨域。若测试失败提示 CORS，说明该服务未开放浏览器调用，需要你在中间加一层代理，或改用支持 CORS 的服务。</p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2>24 条预设文案</h2>
+        <p>含义词上限 4 汉字。可在这里统一修改，制作时自动套用。</p>
+      </div>
+      <div class="text-grid" id="textTemplateGrid"></div>
+      <div class="actions">
+        <button class="btn ghost" id="resetTextBtn">恢复默认</button>
+        <button class="btn primary" id="saveTextBtn">保存文案</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 关于 ============ -->
+  <section class="view" id="view-about">
+    <div class="panel">
+      <div class="panel-head">
+        <h2>下载 Skill，本地使用</h2>
+        <p>本站的制作能力来自 <code>wechat-sticker-factory</code> skill。下载后可装进任何支持 skill 的客户端，本地调用。</p>
+      </div>
+
+      <div class="actions">
+        <a class="btn primary" href="skill/wechat-sticker-factory.zip" download>下载 Skill（zip）</a>
+      </div>
+
+      <h3 class="section-title">安装方式</h3>
+      <ol class="steps-list">
+        <li>解压 zip，得到 <code>wechat-sticker-factory/</code> 目录</li>
+        <li>放进客户端的 skills 目录（如 <code>~/.workbuddy/skills/</code>）</li>
+        <li>重启客户端，在 skill 列表中确认出现「微信表情包工厂」</li>
+      </ol>
+
+      <h3 class="section-title">本地命令行用法</h3>
+      <pre class="code-block"># 1. 加字并输出分层文件（角色层 / 文字层）
+python scripts/textify_layered.py ./raw/orig ./raw/main
+
+# 2. 静态专辑打包
+python scripts/process.py --raw ./raw --out ./out --mode static
+
+# 3. 动态专辑：先由静图算逐帧，再打包
+python scripts/animate.py --raw ./raw/main --out ./raw/dyn --frames 6
+python scripts/process.py --raw ./raw --out ./out_dyn --mode dynamic
+
+# 4. 合规自查（含文案校验）
+python scripts/check.py --out ./out --meanings ./meanings.json</pre>
+
+      <h3 class="section-title">能力边界</h3>
+      <table class="spec-table">
+        <thead><tr><th>能力</th><th>支持</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td>静态专辑</td><td class="ok">✓</td><td>主图仍为 GIF（单帧），这是平台硬性要求</td></tr>
+          <tr><td>动态专辑（整体动效）</td><td class="ok">✓</td><td>呼吸、摇摆、浮动、塌陷、震颤、硬币、乌云、彩带八类</td></tr>
+          <tr><td>动态专辑（肢体动作）</td><td class="no">✗</td><td>挥手、咀嚼、打字需逐帧生成，当前模型帧间一致性不足</td></tr>
+          <tr><td>规范校验</td><td class="ok">✓</td><td>尺寸、体积、描边、透明底、编号、文案字数</td></tr>
+        </tbody>
+      </table>
+
+      <div class="notice">
+        <b>本站是什么</b>
+        <p>一个把该 skill 搬到浏览器里的实现：图片处理用 Pyodide 跑真实 Python（Pillow），AI 出图由你自带的 Token 完成。没有服务器，没有中转，你的 Key 和图片都不出本机。</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- 单张编辑抽屉 -->
+<div class="drawer" id="editDrawer" hidden>
+  <div class="drawer-mask" data-close></div>
+  <div class="drawer-body">
+    <div class="drawer-head">
+      <h3 id="drawerTitle">编辑第 1 张</h3>
+      <button class="icon-btn" data-close>✕</button>
+    </div>
+
+    <div class="drawer-preview" id="drawerPreview"></div>
+
+    <div class="field">
+      <label>文案（含义词，≤4 汉字）</label>
+      <input id="drawerTextInput" type="text" maxlength="6">
+    </div>
+
+    <div class="field">
+      <label>画面描述（改这里重生成）</label>
+      <textarea id="drawerPromptInput" rows="4"></textarea>
+    </div>
+
+    <div class="grid-2">
+      <div class="field">
+        <label>动效（动态专辑时生效）</label>
+        <select id="drawerAnimSelect">
+          <option value="pulse">呼吸</option>
+          <option value="sway">摆动</option>
+          <option value="float">浮动</option>
+          <option value="sink">塌陷</option>
+          <option value="shake">震颤</option>
+          <option value="coins">硬币</option>
+          <option value="cloud">乌云</option>
+          <option value="confetti">彩带</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>强度</label>
+        <input id="drawerAmpInput" type="range" min="20" max="100" value="60">
+      </div>
+    </div>
+
+    <div class="drawer-actions">
+      <button class="btn primary" id="drawerRegenBtn">重新生成画面</button>
+      <button class="btn ghost" id="drawerApplyBtn">只改文案</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="assets/app.js" type="module"></script>
+</body>
+</html>
